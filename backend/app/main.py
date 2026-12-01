@@ -105,8 +105,10 @@ async def read_pdf(file: UploadFile) -> bytes:
 def parse_request(raw: str, model: type[BaseModel]) -> BaseModel:
     try:
         return model.model_validate(json.loads(raw))
-    except (json.JSONDecodeError, ValidationError) as exc:
-        raise HTTPException(400, f"Invalid request: {exc}") from exc
+    except (json.JSONDecodeError, ValidationError):
+        # Validation exceptions can include submitted field values. Keep the
+        # client response generic so document text and other inputs are not echoed.
+        raise HTTPException(400, "Invalid request payload.") from None
 
 @app.post("/api/pdf/text-spans")
 async def text_spans(file: UploadFile = File(...)):

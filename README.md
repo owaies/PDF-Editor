@@ -76,6 +76,10 @@ Backend checks:
 PYTHONPATH=backend pytest backend/tests -q
 ```
 
+## API request validation errors
+
+Malformed JSON and Pydantic request validation failures return HTTP 400 with the generic message `Invalid request payload.`. Validation exception details are not echoed because they can contain submitted document text or other user-provided values. Processing failures are logged server-side and return operation-specific generic messages.
+
 ## High-fidelity text editing
 
 The browser first asks the local engine for PDF text spans. Each selected span keeps its source bounding box, source font name, source font size and source color.

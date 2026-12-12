@@ -66,3 +66,14 @@ def test_page_deletion_rejects_negative_indexes(indexes):
     with pytest.raises(ValidationError):
         DeletePagesRequest(pageIndexes=indexes)
 
+@pytest.mark.parametrize("payload", ["{invalid json", "[]", "null"])
+def test_parse_request_rejects_malformed_or_non_object_payloads(payload):
+    from fastapi import HTTPException
+
+    from app.main import parse_request
+
+    with pytest.raises(HTTPException) as raised:
+        parse_request(payload, PageRotation)
+
+    assert raised.value.status_code == 400
+    assert raised.value.detail == "Invalid request payload."

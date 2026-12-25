@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 import re
 
 import fitz
@@ -110,8 +111,25 @@ def replace_text_spans(data: bytes, edits: list[dict]) -> bytes:
                 raise ValueError("Page index out of range")
             if not isinstance(source, list) or len(source) != 4 or not isinstance(target, list) or len(target) != 4:
                 raise ValueError("Text replacement rectangles must contain four coordinates")
+            coordinates = [*source, *target]
+            if any(
+                isinstance(value, bool)
+                or not isinstance(value, (int, float))
+                or not math.isfinite(value)
+                for value in coordinates
+            ):
+                raise ValueError("Text replacement coordinates must be finite numbers")
             source_rect = fitz.Rect(*map(float, source))
             target_rect = fitz.Rect(*map(float, target))
+            raw_size = edit.get("size") or 11
+            if isinstance(raw_size, bool):
+                raise ValueError("Text replacement font size must be finite and positive")
+            try:
+                font_size = float(raw_size)
+            except (TypeError, ValueError) as exc:
+                raise ValueError("Text replacement font size must be finite and positive") from exc
+            if not math.isfinite(font_size) or font_size <= 0:
+                raise ValueError("Text replacement font size must be finite and positive")
             if source_rect.is_empty or target_rect.is_empty or source_rect.width <= 0 or source_rect.height <= 0:
                 raise ValueError("Invalid text replacement rectangle")
             grouped.setdefault(page_index, []).append({**edit, "sourceRect": source_rect, "targetRect": target_rect})
@@ -136,7 +154,7 @@ def replace_text_spans(data: bytes, edits: list[dict]) -> bytes:
                     edit["targetRect"],
                     str(edit.get("text") or ""),
                     font_aliases[font_name],
-                    float(edit.get("size") or 11),
+                    font_size,
                     _rgb(int(edit.get("color") or 0)),
                 )
 

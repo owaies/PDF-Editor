@@ -6,7 +6,7 @@ import re
 import fitz
 
 
-SUBSET_RE = re.compile(r"^[A-Z]{6}\\+")
+SUBSET_RE = re.compile(r"^[A-Z]{6}\+")
 
 
 def _normalise_font_name(name: str) -> str:

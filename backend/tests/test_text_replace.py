@@ -78,3 +78,39 @@ def test_replace_text_spans_rejects_infinite_font_size():
             "font": span.get("font", "Helvetica"),
             "size": float("inf"),
         }])
+
+
+def test_replace_text_spans_rejects_non_integer_page_index():
+    source = fitz.open()
+    source.new_page(width=400, height=300)
+    source_bytes = source.tobytes()
+    source.close()
+
+    import pytest
+    for page_index in (True, 0.5, "0"):
+        with pytest.raises(ValueError, match="Page index must be an integer"):
+            replace_text_spans(source_bytes, [{
+                "pageIndex": page_index,
+                "sourceBBox": [10, 10, 100, 30],
+                "targetBBox": [10, 40, 100, 60],
+                "text": "Edited PDF",
+            }])
+
+
+def test_replace_text_spans_rejects_zero_font_size():
+    source = fitz.open()
+    page = source.new_page(width=400, height=300)
+    page.insert_text((72, 100), "Hello PDF", fontsize=18)
+    span = _first_text_span(source)
+    source_bytes = source.tobytes()
+    source.close()
+
+    import pytest
+    with pytest.raises(ValueError, match="font size must be finite and positive"):
+        replace_text_spans(source_bytes, [{
+            "pageIndex": 0,
+            "sourceBBox": list(span["bbox"]),
+            "targetBBox": [72, 75, 240, 110],
+            "text": "Edited PDF",
+            "size": 0,
+        }])

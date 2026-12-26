@@ -6,7 +6,7 @@ import re
 import fitz
 
 
-SUBSET_RE = re.compile(r"^[A-Z]{6}\+")
+SUBSET_RE = re.compile(r"^[A-Z]{6}\\+")
 
 
 def _normalise_font_name(name: str) -> str:
@@ -104,7 +104,10 @@ def replace_text_spans(data: bytes, edits: list[dict]) -> bytes:
     try:
         grouped: dict[int, list[dict]] = {}
         for edit in edits:
-            page_index = int(edit.get("pageIndex", -1))
+            raw_page_index = edit.get("pageIndex", -1)
+            if isinstance(raw_page_index, bool) or not isinstance(raw_page_index, int):
+                raise ValueError("Page index must be an integer")
+            page_index = raw_page_index
             source = edit.get("sourceBBox") or edit.get("bbox")
             target = edit.get("targetBBox") or source
             if not 0 <= page_index < len(doc):
@@ -121,7 +124,7 @@ def replace_text_spans(data: bytes, edits: list[dict]) -> bytes:
                 raise ValueError("Text replacement coordinates must be finite numbers")
             source_rect = fitz.Rect(*map(float, source))
             target_rect = fitz.Rect(*map(float, target))
-            raw_size = edit.get("size") or 11
+            raw_size = edit.get("size", 11)
             if isinstance(raw_size, bool):
                 raise ValueError("Text replacement font size must be finite and positive")
             try:
@@ -132,7 +135,7 @@ def replace_text_spans(data: bytes, edits: list[dict]) -> bytes:
                 raise ValueError("Text replacement font size must be finite and positive")
             if source_rect.is_empty or target_rect.is_empty or source_rect.width <= 0 or source_rect.height <= 0:
                 raise ValueError("Invalid text replacement rectangle")
-            grouped.setdefault(page_index, []).append({**edit, "sourceRect": source_rect, "targetRect": target_rect})
+            grouped.setdefault(page_index, []).append({**edit, "sourceRect": source_rect, "targetRect": target_rect, "fontSize": font_size})
 
         for page_index, page_edits in grouped.items():
             page = doc[page_index]
@@ -154,7 +157,7 @@ def replace_text_spans(data: bytes, edits: list[dict]) -> bytes:
                     edit["targetRect"],
                     str(edit.get("text") or ""),
                     font_aliases[font_name],
-                    font_size,
+                    edit["fontSize"],
                     _rgb(int(edit.get("color") or 0)),
                 )
 

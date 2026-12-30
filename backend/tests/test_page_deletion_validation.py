@@ -1,7 +1,7 @@
 import fitz
 import pytest
 
-from app.pdf_service import redact_page, remove_pages, rotate_page
+from app.pdf_service import redact_page, remove_pages, replace_text_span, rotate_page
 
 
 def _two_page_pdf() -> bytes:
@@ -50,3 +50,9 @@ def test_page_operations_reject_non_integer_indexes(operation, page_index):
     arguments = (page_index, 90) if operation is rotate_page else (page_index, [])
     with pytest.raises(ValueError, match="Page index must be an integer"):
         operation(_two_page_pdf(), *arguments)
+
+
+@pytest.mark.parametrize("page_index", [True, False, 0.5, 1.0, "0"])
+def test_text_replacement_rejects_non_integer_page_indexes(page_index):
+    with pytest.raises(ValueError, match="Page index must be an integer"):
+        replace_text_span(_two_page_pdf(), page_index, [0, 0, 10, 10], "replacement")

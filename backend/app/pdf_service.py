@@ -5,6 +5,13 @@ def open_pdf(data: bytes) -> fitz.Document:
     return fitz.open(stream=data, filetype="pdf")
 
 
+def _validate_page_index(page_index: int, page_count: int) -> None:
+    if isinstance(page_index, bool) or not isinstance(page_index, int):
+        raise ValueError("Page index must be an integer")
+    if not 0 <= page_index < page_count:
+        raise ValueError("Page index out of range")
+
+
 def extract_text_spans(data: bytes):
     doc = open_pdf(data)
     try:
@@ -35,8 +42,8 @@ def extract_text_spans(data: bytes):
 def remove_pages(data: bytes, page_indexes: list[int]) -> bytes:
     doc = open_pdf(data)
     try:
-        if any(index < 0 or index >= len(doc) for index in page_indexes):
-            raise ValueError("Page index out of range")
+        for index in page_indexes:
+            _validate_page_index(index, len(doc))
 
         valid = sorted(set(page_indexes), reverse=True)
         if len(valid) >= len(doc):
@@ -52,8 +59,7 @@ def remove_pages(data: bytes, page_indexes: list[int]) -> bytes:
 def rotate_page(data: bytes, page_index: int, delta: int) -> bytes:
     doc = open_pdf(data)
     try:
-        if not 0 <= page_index < len(doc):
-            raise ValueError("Page index out of range")
+        _validate_page_index(page_index, len(doc))
         page = doc[page_index]
         page.set_rotation((page.rotation + delta) % 360)
         return doc.tobytes(garbage=4, deflate=True)
@@ -64,8 +70,7 @@ def rotate_page(data: bytes, page_index: int, delta: int) -> bytes:
 def redact_page(data: bytes, page_index: int, rects: list[list[float]]) -> bytes:
     doc = open_pdf(data)
     try:
-        if not 0 <= page_index < len(doc):
-            raise ValueError("Page index out of range")
+        _validate_page_index(page_index, len(doc))
         page = doc[page_index]
         for coords in rects:
             if len(coords) != 4:
@@ -139,8 +144,7 @@ def replace_text_span(
         raise ValueError("bbox must contain four coordinates")
     doc = open_pdf(data)
     try:
-        if not 0 <= page_index < len(doc):
-            raise ValueError("Page index out of range")
+        _validate_page_index(page_index, len(doc))
         rect = fitz.Rect(*bbox)
         if rect.is_empty or rect.width <= 0 or rect.height <= 0:
             raise ValueError("Invalid text span rectangle")
